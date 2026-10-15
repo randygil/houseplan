@@ -30,9 +30,9 @@ services:
       BDV_SYNC_TOKEN: ${BDV_SYNC_TOKEN:-}   # bdv/sync.mjs on Randy's PC; empty = endpoint refuses everything
       OMNI_URL: ${OMNI_URL:-https://omniroute.randygil.com/v1/chat/completions}
       OMNI_KEY: ${OMNI_KEY:?set OMNI_KEY}
-      OMNI_MODEL: ${OMNI_MODEL:-antigravity/gemini-2.5-flash}
-      OMNI_SMART_MODEL: ${OMNI_SMART_MODEL:-antigravity/claude-sonnet-5}
-      OMNI_VISION_MODEL: ${OMNI_VISION_MODEL:-antigravity/gemini-2.5-flash}
+      OMNI_MODEL: ${OMNI_MODEL:-antigravity/gemini-3-flash}
+      OMNI_SMART_MODEL: ${OMNI_SMART_MODEL:-antigravity/claude-sonnet-4-6}
+      OMNI_VISION_MODEL: ${OMNI_VISION_MODEL:-antigravity/gemini-3-flash}
       WHISPER_URL: ${WHISPER_URL:-}
       NUDGE_TIMES: ${NUDGE_TIMES:-13:30,20:30}
       QUIET_HOURS: ${QUIET_HOURS:-22:00-08:00}
