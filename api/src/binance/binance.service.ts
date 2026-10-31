@@ -14,6 +14,7 @@ const H = 3_600_000, DAY = 24 * H;
 const P2P_CANCELLED = ['CANCELLED', 'CANCELLED_BY_SYSTEM'];
 const MOVE_LOOKBACK = 3 * H;     // P2P orders can sit in escrow for a while
 const SNAPSHOT_MAX_GAP = 20 * 60_000; // older previous snapshot (downtime) => just re-baseline
+const CREDIT_TTL = 30 * 60_000;       // how long an unexplained rise waits for its late-listed movement
 
 @Injectable()
 export class BinanceService {
@@ -22,6 +23,8 @@ export class BinanceService {
   private warned = false;
   /** Final movements already used to explain a funding delta (key -> ms). In-memory: after a restart we re-baseline. */
   private consumed: Map<string, number> | null = null;
+  /** Unexplained funding rises (per asset) still waiting for their movement to be listed. In-memory too. */
+  private credit: { bal: Record<string, number>; at: number } = { bal: {}, at: 0 };
 
   constructor(
     private db: PrismaService, private api: BinanceClient,
@@ -202,10 +205,13 @@ export class BinanceService {
     const fresh = moves.filter((m) => !this.consumed!.has(m.key));
     for (const m of fresh) if (m.final) this.consumed.set(m.key, now.getTime());
     for (const [k, t] of this.consumed) if (t < now.getTime() - DAY) this.consumed.delete(k);
+    if (baseline || now.getTime() - this.credit.at > CREDIT_TTL) this.credit = { bal: {}, at: now.getTime() };
     if (baseline) return;
 
     const prevBal = Object.fromEntries(Object.entries(prev.balances as Record<string, string>).map(([k, v]) => [k, Number(v)]));
-    const drops = fundingDelta(prevBal, balances, fresh, Number(process.env.CARD_DELTA_MIN_USDT ?? 1));
+    const before = JSON.stringify(this.credit.bal);
+    const drops = fundingDelta(prevBal, balances, fresh, Number(process.env.CARD_DELTA_MIN_USDT ?? 1), this.credit.bal);
+    if (JSON.stringify(this.credit.bal) !== before) this.credit.at = now.getTime();
     if (!drops.length) return;
     const funding = await this.ledger.accountByCode('binance');
     for (const { asset, drop } of drops) {

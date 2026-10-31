@@ -36,6 +36,26 @@ test('fundingDelta: threshold, gains and non-stablecoins ignored', () => {
   assert.deepEqual(fundingDelta({ USDC: 5 }, {}, [], 1), [{ asset: 'USDC', drop: 5 }]);
 });
 
+test('fundingDelta: balance rises before the Pay is listed => no phantom drop when it shows up', () => {
+  const credit: Record<string, number> = {};
+  // snapshot 1: +853.6 in the wallet, Pay not in history yet
+  assert.deepEqual(fundingDelta({ USDT: 100 }, { USDT: 953.6 }, [], 1, credit), []);
+  assert.deepEqual(credit, { USDT: 853.6 });
+  // snapshot 2: balance flat, the Pay is now listed as a fresh inflow
+  const pay = [{ key: 'pay:1', asset: 'USDT', amount: 853.6, final: true }];
+  assert.deepEqual(fundingDelta({ USDT: 953.6 }, { USDT: 953.6 }, pay, 1, credit), []);
+  assert.deepEqual(credit, { USDT: 0 });
+});
+
+test('fundingDelta: a carried rise never hides a real spend', () => {
+  const credit = { USDT: 500 };
+  // no fresh inflow to pair with => the 20 drop is still a card candidate
+  assert.deepEqual(fundingDelta({ USDT: 100 }, { USDT: 80 }, [], 1, credit), [{ asset: 'USDT', drop: 20 }]);
+  // late Pay of 50 + a 20 spend: only the 50 is absorbed
+  const pay = [{ key: 'pay:2', asset: 'USDT', amount: 50, final: true }];
+  assert.deepEqual(fundingDelta({ USDT: 100 }, { USDT: 80 }, pay, 1, credit), [{ asset: 'USDT', drop: 20 }]);
+});
+
 test('payWalletMoves: splits by walletAssetCost (object or array), sign from amount', () => {
   const t = { orderType: 'PAY', transactionId: 'x', transactionTime: 0, amount: '-1.2', currency: 'USDT',
     fundsDetail: [{ currency: 'USDT', amount: '1.2', walletAssetCost: { '1': '0.7', '2': '0.5' } }] } as PayTx;

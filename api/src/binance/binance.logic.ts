@@ -7,19 +7,28 @@ export const STABLES = ['USDT', 'USDC', 'FDUSD', 'BUSD', 'DAI', 'TUSD'];
  *  processing) may explain a drop but are not consumed, so the drop can show up now or when they complete. */
 export type Movement = { key: string; asset: string; amount: number; final: boolean };
 
-/** Unexplained stablecoin drops between two funding snapshots, as positive amounts ≥ minDrop. */
+/** Unexplained stablecoin drops between two funding snapshots, as positive amounts ≥ minDrop.
+ *  `credit` carries unexplained rises between calls (mutated): the balance can move before the movement shows
+ *  up in its history (a Pay received lands in the wallet a minute before /pay/transactions lists it), so the
+ *  next snapshot would count that inflow again and see a phantom drop. A carried rise only cancels a drop up to
+ *  the fresh known inflows, so it never hides a real spend. */
 export function fundingDelta(
   prev: Record<string, number>, cur: Record<string, number>, moves: Movement[], minDrop: number,
+  credit: Record<string, number> = {},
 ): { asset: string; drop: number }[] {
   const out: { asset: string; drop: number }[] = [];
   for (const asset of STABLES) {
     const delta = (cur[asset] ?? 0) - (prev[asset] ?? 0);
     const known = moves.filter((m) => m.asset === asset);
     const final = known.filter((m) => m.final).reduce((s, m) => s + m.amount, 0);
+    const inflow = known.filter((m) => m.final && m.amount > 0).reduce((s, m) => s + m.amount, 0);
     // pending outflows may explain a drop, but never create one
     const pendingOut = known.filter((m) => !m.final && m.amount < 0).reduce((s, m) => s + m.amount, 0);
-    const unexplained = Math.min(0, delta - final - pendingOut);
-    const drop = Math.round(-unexplained * 1e8) / 1e8;
+    const residual = delta - final - pendingOut;
+    if (residual > 0) { credit[asset] = (credit[asset] ?? 0) + residual; continue; }
+    const absorbed = Math.min(credit[asset] ?? 0, inflow, -residual);
+    if (absorbed > 0) credit[asset] -= absorbed;
+    const drop = Math.round((-residual - absorbed) * 1e8) / 1e8;
     if (drop >= minDrop) out.push({ asset, drop });
   }
   return out;
