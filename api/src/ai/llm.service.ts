@@ -16,8 +16,8 @@ export function unfence(s: string): string {
 @Injectable()
 export class LlmService {
   private log = new Logger('Llm');
-  readonly model = process.env.OMNI_MODEL || 'antigravity/gemini-3-flash';
-  readonly smart = process.env.OMNI_SMART_MODEL || 'antigravity/claude-sonnet-4-6';
+  readonly model = process.env.OMNI_MODEL || 'gemini/gemini-2.5-flash';
+  readonly smart = process.env.OMNI_SMART_MODEL || 'groq/openai/gpt-oss-120b';
   readonly vision = process.env.OMNI_VISION_MODEL || this.model;
 
   async chat(messages: Msg[], model = this.model, max_tokens = 1500): Promise<string> {

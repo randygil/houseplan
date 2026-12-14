@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { LlmService } from './llm.service';
 
-// Probed 2026-10: omniroute passes `input_audio` through to antigravity/gemini-3-flash and it transcribes
+// Probed 2026-12: omniroute passes `input_audio` through to gemini/gemini-2.5-flash and it transcribes
 // fine. WHISPER_URL (OpenAI-compatible /v1/audio/transcriptions) is the fallback.
 @Injectable()
 export class TranscribeService {
